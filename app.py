@@ -6,7 +6,7 @@ from datetime import timedelta
 from urllib.parse import urlparse
 
 from dotenv import load_dotenv
-from flask import Flask, jsonify, render_template, request, session
+from flask import Flask, jsonify, redirect, render_template, request, session
 
 # Carregue o .env antes dos módulos que leem variáveis na importação.
 load_dotenv()
@@ -32,6 +32,15 @@ from services.jdownloader_client import (
     add_download,
 )
 from services.ok_client import buscar_videos, extrair_link_download, listar_resolucoes
+from services.ok_session import (
+    MAX_COOKIE_BYTES, OkRuError, disconnect, new_session, parse_cookies,
+    read_cookies, save_cookies, validate_session,
+)
+from services.ok_login import local_login_available, login_status, start_login
+from services.ok_oauth import (
+    account_status as okru_account_status, disconnect_account as disconnect_okru_account,
+    finish_authorization, local_tools_enabled, start_authorization,
+)
 from services.tmdb_client import buscar_info_tmdb
 from services.video_repository import buscar_videos_bd
 from utils.media import normalize_image_url
@@ -57,8 +66,8 @@ app.config.update(
     SECRET_KEY=secret_key,
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
-    SESSION_COOKIE_SECURE=(os.environ.get("SESSION_COOKIE_SECURE") or "").strip().lower()
-    in {"1", "true", "yes"},
+    SESSION_COOKIE_SECURE=bool(os.environ.get("VERCEL")) or
+    (os.environ.get("SESSION_COOKIE_SECURE") or "").strip().lower() in {"1", "true", "yes"},
     PERMANENT_SESSION_LIFETIME=timedelta(hours=_positive_int_env("ADMIN_SESSION_HOURS", 12)),
 )
 
@@ -156,29 +165,77 @@ def auth_logout():
     return jsonify({"authenticated": False, "csrf_token": logout_session()})
 
 
+@app.route("/auth/okru/status", methods=["GET"])
+def okru_oauth_status():
+    return jsonify(okru_account_status())
+
+
+@app.route("/auth/okru/start", methods=["POST"])
+@require_csrf
+def okru_oauth_start():
+    return jsonify({"authorization_url": start_authorization()})
+
+
+@app.route("/auth/okru/callback", methods=["GET"])
+def okru_oauth_callback():
+    if not request.args:
+        # OAuth OK documents authorization denial as #error=...&state=... .
+        response = app.make_response(render_template("oauth_callback.html"))
+    else:
+        try:
+            finish_authorization(request.args)
+            outcome = "success"
+        except OkRuError as exc:
+            outcome = {"okru_oauth_denied": "cancelled", "okru_oauth_state_invalid": "expired"}.get(exc.code, "error")
+            logging.info("OAuth OK não concluído: %s", exc.code)
+        response = redirect("/?okru_login=" + outcome, code=303)
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
+
+
+@app.route("/auth/okru/disconnect", methods=["POST"])
+@require_csrf
+def okru_oauth_disconnect():
+    disconnect_okru_account()
+    return jsonify({"connected": False})
+
+
 @app.route("/buscar", methods=["POST"])
 def buscar():
-    query = request.form.get("query", "")
-    offset = int(request.form.get("offset", 0))
+    query = request.form.get("query", "").strip()
+    try:
+        offset = int(request.form.get("offset", 0))
+    except ValueError:
+        return jsonify({"error": "Paginação inválida.", "code": "invalid_offset"}), 400
+    if offset < 0:
+        return jsonify({"error": "Paginação inválida.", "code": "invalid_offset"}), 400
+    if not query or len(query) > 500:
+        return jsonify({"error": "Informe uma busca de até 500 caracteres.", "code": "invalid_query"}), 400
     duration = request.form.get("duration", "")
     hd_quality = request.form.get("hd", "")
     fonte = request.form.get("fonte", "API")
     faixa = request.form.get("duration_bd", "")
     ordem = request.form.get("order_bd", "")
 
-    videos = []
-    total_api = 0
-    total_bd = 0
-
-    if fonte in ["API"]:
-        resultado_api = buscar_videos(query, offset, duration, hd_quality)
-        videos.extend(resultado_api["videos"])
-        total_api = resultado_api["totalCount"]
-
-    if fonte in ["BD"]:
-        resultado_bd = buscar_videos_bd(query, offset, faixa=faixa, ordem=ordem)
-        videos.extend(resultado_bd["videos"])
-        total_bd = resultado_bd["totalCount"]
+    if fonte not in {"API", "BD"}:
+        return jsonify({"error": "Fonte de busca inválida.", "code": "invalid_source"}), 400
+    if fonte == "API":
+        if duration not in {"", "ANY", "SHORT", "LONG"}:
+            return jsonify({"error": "Duração inválida.", "code": "invalid_duration"}), 400
+        authenticated = request.form.get("okru_authenticated") == "1"
+        if authenticated and not local_tools_enabled():
+            account = okru_account_status()
+            if not account["connected"]:
+                return jsonify({"error": "Entre com sua conta do OK.ru.", "code": "okru_oauth_login_required"}), 401
+            return jsonify({"error": "O login oficial foi confirmado, mas ainda não há integração de busca autenticada para este endpoint.",
+                            "code": "okru_oauth_search_unavailable"}), 501
+        if authenticated and not is_admin_authenticated():
+            return jsonify({"error": "Entre no portal para pesquisar com sua conta do OK.ru.",
+                            "code": "authentication_required"}), 401
+        resultado = buscar_videos(query, offset, duration, hd_quality, authenticated=authenticated)
+    else:
+        resultado = buscar_videos_bd(query, offset, faixa=faixa, ordem=ordem)
+    videos = resultado["videos"]
 
     unicos = {}
     for video in videos:
@@ -187,7 +244,78 @@ def buscar():
 
     videos_unicos = list(unicos.values())
 
-    return jsonify({"videos": videos_unicos, "totalCount": total_api + total_bd})
+    next_offset = resultado.get("nextOffset", offset + len(videos))
+    return jsonify({"videos": videos_unicos, "totalCount": resultado["totalCount"],
+                    "nextOffset": next_offset,
+                    "hasMore": resultado.get("hasMore", bool(videos) and next_offset < resultado["totalCount"])})
+
+
+@app.errorhandler(OkRuError)
+def okru_error(error):
+    return jsonify({"error": str(error), "code": error.code}), error.status
+
+
+@app.after_request
+def private_responses(response):
+    if request.path == "/buscar" or request.path.startswith(("/auth/", "/admin/okru/")):
+        response.headers["Cache-Control"] = "private, no-store"
+    return response
+
+
+@app.route("/admin/okru/session", methods=["GET", "POST", "DELETE"])
+@require_admin
+def okru_session():
+    if not local_tools_enabled():
+        return jsonify({"error": "A conexão por cookies locais não faz parte do fluxo web.",
+                        "code": "okru_local_tools_disabled"}), 404
+    if request.method == "GET":
+        try:
+            cookies = read_cookies()
+            with new_session(cookies) as client:
+                validate_session(client, cookies, force=True)
+        except OkRuError as exc:
+            if exc.code in {"okru_not_connected", "okru_session_expired"}:
+                return jsonify({"connected": False, "code": exc.code})
+            raise
+        return jsonify({"connected": True})
+    return _update_okru_session()
+
+
+@require_csrf
+def _update_okru_session():
+    if login_status()["state"] == "running":
+        return jsonify({"error": "Aguarde a conexão do Chrome terminar.", "code": "okru_login_in_progress"}), 409
+    if request.method == "DELETE":
+        disconnect()
+        return jsonify({"connected": False})
+    if request.content_length and request.content_length > MAX_COOKIE_BYTES + 16 * 1024:
+        return jsonify({"error": "O arquivo de sessão é muito grande.", "code": "okru_invalid_cookies"}), 413
+    upload = request.files.get("cookies")
+    if upload is None:
+        return jsonify({"error": "Selecione o arquivo de sessão do OK.ru.", "code": "okru_invalid_cookies"}), 400
+    cookies = parse_cookies(upload.stream.read(MAX_COOKIE_BYTES + 1))
+    with new_session(cookies) as client:
+        validate_session(client, cookies, force=True)
+    save_cookies(cookies)
+    return jsonify({"connected": True})
+
+
+@app.route("/admin/okru/login", methods=["GET", "POST"])
+@require_admin
+def okru_local_login():
+    available = local_tools_enabled() and local_login_available(request.remote_addr)
+    if request.method == "GET":
+        return jsonify({"available": available, **(login_status() if available else {"state": "idle"})})
+    return _start_okru_local_login(available)
+
+
+@require_csrf
+def _start_okru_local_login(available):
+    if not available:
+        return jsonify({"error": "O login pelo Chrome só está disponível no Windows, acessando pelo localhost.",
+                        "code": "okru_local_login_unavailable"}), 400
+    payload = request.get_json(silent=True) or {}
+    return jsonify(start_login(payload.get("source", "login"))), 202
 
 
 @app.route("/download/<video_id>", methods=["GET"])

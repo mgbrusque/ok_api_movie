@@ -50,7 +50,10 @@ def csrf_token() -> str:
 
 
 def rotate_authenticated_session() -> str:
+    okru_account = session.get("okru_oauth_account")
     session.clear()
+    if okru_account:
+        session["okru_oauth_account"] = okru_account
     session["admin_authenticated"] = True
     session["admin_username"] = admin_username()
     session["admin_auth_fingerprint"] = _auth_fingerprint()
@@ -59,7 +62,10 @@ def rotate_authenticated_session() -> str:
 
 
 def logout_session() -> str:
+    okru_account = session.get("okru_oauth_account")
     session.clear()
+    if okru_account:
+        session["okru_oauth_account"] = okru_account
     return csrf_token()
 
 

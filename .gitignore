@@ -8,5 +8,6 @@ __pycache__/
 !.env.example
 *.log
 scraping/okru_cookies.json
+scraping/okru-browser-profile/
 scraping/artifacts/
 data/

@@ -687,3 +687,25 @@
   height: 36px;        /* ajuste aqui se quiser maior/menor */
   display: block;
 }
+
+.okru-panel {
+  max-width: 1100px;
+  margin: 20px auto;
+  padding: 18px;
+  border: 1px solid #8886;
+  border-radius: 12px;
+}
+.okru-panel[hidden], .okru-actions[hidden] { display: none; }
+.okru-heading, .okru-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.okru-heading { justify-content: space-between; }
+.okru-panel details { margin: 16px 0; }
+.okru-panel summary { cursor: pointer; }
+.okru-actions input[type="file"] { max-width: 100%; }
+.search-feedback { text-align: center; margin: 12px; }
+#searchStatus[data-state="error"] { color: #d43f3a; }
+.video-api-meta { font-size: 0.8rem; opacity: 0.85; line-height: 1.6; }

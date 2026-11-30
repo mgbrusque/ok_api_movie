@@ -10,6 +10,7 @@ __pycache__
 .wdm
 scraping/.wdm
 scraping/okru_cookies.json
+scraping/okru-browser-profile
 scraping/artifacts
 data
 tests

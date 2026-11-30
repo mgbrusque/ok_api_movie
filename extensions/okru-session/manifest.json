@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "Cooframe — sessão do OK.ru",
+  "version": "1.0.0",
+  "description": "Conecta a sessão do OK.ru ao Cooframe local somente ao clicar no botão de importação.",
+  "minimum_chrome_version": "109",
+  "incognito": "not_allowed",
+  "permissions": ["cookies"],
+  "host_permissions": ["https://*.ok.ru/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["http://127.0.0.1/*", "http://localhost/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ]
+}

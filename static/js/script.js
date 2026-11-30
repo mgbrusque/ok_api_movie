@@ -44,6 +44,7 @@ document.addEventListener("DOMContentLoaded", function () {
         modalController.refreshLanguage(t);
         authController.refreshLanguage(t);
         searchController.updateLanguage(t);
+        okruController.refreshLanguage(t);
     }
 
     function updateLangButtonsUI() {
@@ -122,12 +123,23 @@ document.addEventListener("DOMContentLoaded", function () {
             hdCheckbox: document.getElementById("hd"),
             durationSelectBd: document.getElementById("duration_bd"),
             orderSelectBd: document.getElementById("order_bd"),
-            scrollTopBtn: document.getElementById("scrollTopBtn")
+            scrollTopBtn: document.getElementById("scrollTopBtn"),
+            searchStatus: document.getElementById("searchStatus"),
+            retrySearchBtn: document.getElementById("retrySearchBtn"),
+            okruAccountCheckbox: document.getElementById("okruAccount")
         },
         fetcher: utils.safeFetch || window.fetch.bind(window),
         modalController,
         fallbackThumb: FALLBACK_THUMB,
         t
+    });
+
+    authController.subscribe(searchController.setAuthState);
+    const okruController = window.OkRuController({
+        auth: authController,
+        fetcher: utils.safeFetch || window.fetch.bind(window),
+        t,
+        onConnectionChange: searchController.clear
     });
 
     if (langOptions.length) {

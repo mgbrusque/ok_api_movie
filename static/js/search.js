@@ -12,6 +12,14 @@
         let offset = 0;
         let loading = false;
         let totalCount = 0;
+        let hasMore = false;
+        let failed = false;
+        let generation = 0;
+        let pendingRequest = null;
+        let activeQuery = "";
+        let activeFilters = {};
+        let statusKey = "";
+        let loggedIn = false;
         const idsExibidos = (window.AppUtils && window.AppUtils.createIdStore) ? window.AppUtils.createIdStore() : new Set();
 
         const {
@@ -23,8 +31,54 @@
             hdCheckbox,
             durationSelectBd,
             orderSelectBd,
-            scrollTopBtn
+            scrollTopBtn,
+            searchStatus,
+            retrySearchBtn,
+            okruAccountCheckbox
         } = elements;
+
+        const errorKeys = {
+            authentication_required: "authSessionInvalid",
+            okru_not_connected: "okruNotConnected",
+            okru_session_expired: "okruSessionExpired",
+            okru_session_unavailable: "okruUnavailable",
+            okru_session_unverified: "okruUnverified",
+            okru_timeout: "searchTimeout",
+            okru_network_error: "searchNetworkError",
+            okru_rate_limited: "searchRateLimited",
+            okru_invalid_response: "searchInvalidResponse",
+            okru_access_denied: "searchAccessDenied"
+        };
+
+        function showStatus(key, isError = false) {
+            statusKey = key;
+            if (searchStatus) {
+                searchStatus.textContent = key ? translate(key) : "";
+                searchStatus.dataset.state = isError ? "error" : "";
+            }
+            if (retrySearchBtn) retrySearchBtn.hidden = !isError;
+        }
+
+        function clear() {
+            generation += 1;
+            if (pendingRequest) pendingRequest.abort();
+            pendingRequest = null;
+            loading = false;
+            failed = false;
+            hasMore = false;
+            offset = 0;
+            activeQuery = "";
+            activeFilters = {};
+            idsExibidos.clear();
+            videoResults.innerHTML = "";
+            updateTotalResults(0);
+            showStatus("");
+        }
+
+        function setAuthState(state) {
+            if (loggedIn && !state.authenticated && activeFilters.okru_authenticated === "1") clear();
+            loggedIn = state.authenticated;
+        }
 
         function updateTotalResults(newCount) {
             if (typeof newCount === "number") {
@@ -52,7 +106,8 @@
                 return {
                     fonte,
                     duration: durationSelectApi.value,
-                    hd: hdCheckbox.checked ? "ON" : ""
+                    hd: hdCheckbox.checked ? "ON" : "",
+                    okru_authenticated: okruAccountCheckbox && okruAccountCheckbox.checked && loggedIn ? "1" : ""
                 };
             }
             return {
@@ -89,6 +144,20 @@
             duration.dataset.durationValue = video.duration || "";
             duration.textContent = `${durationText}: ${video.duration || ""}`;
 
+            const metadata = document.createElement("p");
+            metadata.className = "video-api-meta";
+            // Database cards keep their existing fields and presentation.
+            if (Object.prototype.hasOwnProperty.call(video, "durationMs")) {
+                const details = [];
+                if (video.width > 0 && video.height > 0) details.push(`${video.width} × ${video.height}`);
+                if (typeof video.totalViews === "number") details.push(`${translate("viewsLabel")}: ${video.totalViews.toLocaleString()}`);
+                if (typeof video.likesCount === "number") details.push(`${translate("likesLabel")}: ${video.likesCount.toLocaleString()}`);
+                metadata.textContent = details.join(" · ");
+                metadata.dataset.views = video.totalViews == null ? "" : video.totalViews;
+                metadata.dataset.likes = video.likesCount == null ? "" : video.likesCount;
+                metadata.dataset.resolution = video.width > 0 && video.height > 0 ? `${video.width} × ${video.height}` : "";
+            }
+
             const cardActions = document.createElement("div");
             cardActions.className = "card-actions";
             const watchBtn = document.createElement("button");
@@ -98,6 +167,7 @@
             cardActions.appendChild(watchBtn);
 
             videoCard.append(thumbImg, title, duration, cardActions);
+            if (metadata.textContent) videoCard.insertBefore(metadata, cardActions);
             if (window.AppUtils && window.AppUtils.applyImgFallback) {
                 window.AppUtils.applyImgFallback(thumbImg, fallbackThumb);
             }
@@ -106,17 +176,21 @@
             idsExibidos.add(video.id);
         }
 
-        function buscarVideos(queryText, novaBusca = false, filtros = {}) {
-            if (loading || !queryText) return;
-            loading = true;
+        async function buscarVideos(queryText, novaBusca = false, filtros = {}) {
+            if (!queryText) return;
             if (novaBusca) {
-                offset = 0;
-                idsExibidos.clear();
-                videoResults.innerHTML = "";
+                clear();
+                activeQuery = queryText;
+                activeFilters = Object.assign({}, filtros);
             }
+            if (loading || (!novaBusca && (!hasMore || failed || !activeQuery))) return;
+            loading = true;
+            const requestGeneration = generation;
+            pendingRequest = new AbortController();
+            showStatus("searchLoading");
 
-            const paramsObj = { query: queryText, offset, fonte: filtros.fonte };
-            Object.entries(filtros).forEach(([k, v]) => {
+            const paramsObj = { query: activeQuery, offset, fonte: activeFilters.fonte };
+            Object.entries(activeFilters).forEach(([k, v]) => {
                 if (k !== "fonte" && v !== "") {
                     paramsObj[k] = v;
                 }
@@ -130,27 +204,49 @@
                 body = params.toString();
             }
 
-            fetcher("/buscar", {
-                method: "POST",
-                body: body,
-                headers: { "Content-Type": "application/x-www-form-urlencoded" }
-            })
-                .then(response => response.json())
-                .then(data => {
-                    if (novaBusca) {
-                        updateTotalResults(data.totalCount);
-                    }
-                    data.videos.forEach(adicionarVideoCard);
-                    offset += data.videos.length;
-                    loading = false;
-                })
-                .catch(error => {
-                    console.error(translate("searchError"), error);
-                    loading = false;
+            try {
+                const response = await fetcher("/buscar", {
+                    method: "POST", body, signal: pendingRequest.signal,
+                    headers: { "Content-Type": "application/x-www-form-urlencoded" }
                 });
+                const data = await response.json();
+                if (requestGeneration !== generation) return;
+                if (!response.ok) {
+                    failed = true;
+                    showStatus(errorKeys[data.code] || "searchError", true);
+                    return;
+                }
+                if (!Array.isArray(data.videos) || !Number.isInteger(data.nextOffset) ||
+                    data.nextOffset < offset || typeof data.hasMore !== "boolean") throw new Error("invalid response");
+                updateTotalResults(data.totalCount);
+                data.videos.forEach(adicionarVideoCard);
+                hasMore = data.hasMore && data.nextOffset > offset;
+                offset = data.nextOffset;
+                showStatus(!idsExibidos.size ? "searchEmpty" : hasMore ? "" : "searchEnd");
+            } catch (error) {
+                if (requestGeneration !== generation || error.name === "AbortError") return;
+                failed = true;
+                showStatus("searchError", true);
+            } finally {
+                if (requestGeneration === generation) {
+                    loading = false;
+                    pendingRequest = null;
+                }
+            }
         }
 
         function bindEvents() {
+            if (retrySearchBtn) retrySearchBtn.addEventListener("click", () => {
+                failed = false;
+                // A first-page error also needs to remain retryable.
+                hasMore = true;
+                buscarVideos(activeQuery);
+            });
+            if (okruAccountCheckbox) okruAccountCheckbox.addEventListener("change", () => {
+                const query = document.getElementById("query").value.trim();
+                if (query) buscarVideos(query, true, coletarFiltros());
+                else clear();
+            });
             searchForm.addEventListener("submit", function (event) {
                 event.preventDefault();
                 const queryInput = document.getElementById("query").value.trim();
@@ -193,12 +289,8 @@
                         scrollTopBtn.classList.remove("visible");
                     }
                 }
-                if (window.innerHeight + window.scrollY >= document.body.offsetHeight - 200 && !loading) {
-                    const queryInput = document.getElementById("query").value.trim();
-                    if (queryInput) {
-                        const filtros = coletarFiltros();
-                        buscarVideos(queryInput, false, filtros);
-                    }
+                if (window.innerHeight + window.scrollY >= document.body.offsetHeight - 200 && !loading && hasMore && !failed) {
+                    buscarVideos(activeQuery);
                 }
             });
 
@@ -220,13 +312,23 @@
             translate = newT;
             refreshVideoCardsLanguage();
             updateTotalResults();
+            if (searchStatus && statusKey) searchStatus.textContent = translate(statusKey);
+            document.querySelectorAll(".video-api-meta").forEach(el => {
+                const details = [];
+                if (el.dataset.resolution) details.push(el.dataset.resolution);
+                if (el.dataset.views !== "") details.push(`${translate("viewsLabel")}: ${Number(el.dataset.views).toLocaleString()}`);
+                if (el.dataset.likes !== "") details.push(`${translate("likesLabel")}: ${Number(el.dataset.likes).toLocaleString()}`);
+                el.textContent = details.join(" · ");
+            });
         }
 
         bindEvents();
 
         return {
             buscarVideos,
-            updateLanguage
+            updateLanguage,
+            clear,
+            setAuthState
         };
     }
 

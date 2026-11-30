@@ -1,0 +1,13 @@
+.git
+.venv
+.wdm
+.env
+.env.*
+!.env.example
+__pycache__
+**/__pycache__
+data
+scraping
+scripts
+extensions
+tests

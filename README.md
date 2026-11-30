@@ -232,11 +232,78 @@ As rotas `/admin/formats/<id>` e `/admin/jdownloader` exigem sessão administrat
 
 Configure `OKRU_EMAIL`, `OKRU_PASSWORD` e as opções `OKRU_*` no `.env`. Nunca versione cookies, credenciais, `.wdm` ou artefatos de execução.
 
+### Login oficial do OK.ru na Vercel
+
+O fluxo publicado usa OAuth OK para sites externos: o visitante clica em
+**Entrar com OK.ru**, autoriza no próprio OK.ru e volta ao Cooframe. Não exige
+extensão, cookies exportados ou Chrome no servidor. O login pessoal não concede
+acesso administrativo ao JDownloader.
+
+**Limitação atual:** OAuth confirma a identidade e concede autorização para a
+API oficial. Ele não produz os cookies de `web-api/v2/video/fetchSearchResult`.
+Ainda não foi validado um método oficial equivalente para pesquisar vídeos de
+amigos. Por isso, a busca continua pública mesmo após o login; a interface informa
+isso e o backend rejeita a tentativa de tratar o token como uma sessão desse
+endpoint interno. Nenhum token OAuth é enviado a ele.
+
+Para ativar em `https://miseriaflix.vercel.app/`:
+
+1. Confira suas aplicações em `https://ok.ru/vitrine/myuploaded` ou siga
+   [o cadastro oficial](https://apiok.ru/en/dev/app/create). Será necessária uma
+   aplicação do tipo External com a plataforma OAuth habilitada.
+2. Cadastre exatamente este endereço na lista de URLs de retorno:
+   `https://miseriaflix.vercel.app/auth/okru/callback`.
+3. Nas variáveis do projeto na Vercel, configure:
+
+```dotenv
+OKRU_OAUTH_CLIENT_ID=ID_da_aplicacao
+OKRU_OAUTH_APPLICATION_KEY=chave_publica_da_aplicacao
+OKRU_OAUTH_CLIENT_SECRET=chave_secreta_da_aplicacao
+OKRU_OAUTH_REDIRECT_URI=https://miseriaflix.vercel.app/auth/okru/callback
+FLASK_SECRET_KEY=segredo_aleatorio_estavel
+```
+
+O e-mail e a senha da conta do OK.ru não substituem essas chaves. Guarde a chave
+secreta apenas nas variáveis da Vercel. Para gerar uma chave estável do Flask:
+
+```bash
+python -c "import secrets; print(secrets.token_hex(32))"
+```
+
+Depois de cadastrar as variáveis, faça um novo deploy. Sem elas o portal informa
+que o login ainda não está disponível, sem iniciar um redirecionamento inválido.
+O callback precisa ser do mesmo domínio em que o visitante iniciou o login;
+deploys de preview não usam o callback de produção automaticamente.
+
+A integração pede apenas `VALUABLE_ACCESS`, o acesso básico à API oficial.
+Caso o OK.ru exija habilitação desse direito para a aplicação, siga o processo
+de [solicitação de permissões](https://id.vk.ru/about/business/go/docs/ru/vkid/latest/oauth/oauth-ok/permissions).
+Não são solicitados e-mail, telefone nem permissão de publicação.
+
+Cada visitante tem sua própria autorização, cifrada com Fernet dentro da sessão
+HttpOnly e assinada do Flask, usando a chave estável da aplicação. O fluxo valida
+`state`, tem prazo de conclusão, verifica a identidade por `users.getCurrentUser`
+e renova o token quando necessário. Não depende de arquivos locais ou memória
+de uma instância da função. A troca da chave do Flask ou das chaves OAuth invalida
+as autorizações existentes.
+
+A fonte API mantém os campos originais e acrescenta `height`, `width`,
+`totalViews`, `likesCount` e `durationMs`; `duration` continua formatado para os
+cards. `nextOffset` conta as linhas recebidas antes da remoção de duplicados e
+`hasMore` encerra a paginação. Não foram acrescentados filtros locais.
+
+As ferramentas antigas de Chrome e importação de cookies permanecem apenas
+como utilitários de desenvolvimento. As rotas correspondentes ficam desativadas
+por padrão e são sempre bloqueadas quando `VERCEL` está definido, mesmo que
+`OKRU_ENABLE_LOCAL_TOOLS=1`. Não aparecem no fluxo público e os arquivos de
+extensão, scripts e perfis locais são excluídos do deploy por `.vercelignore`.
+
 ## Testes
 
 ```bash
 python -m unittest discover -s tests -v
-python -m compileall -q app.py services scraping tests
+node --test tests/*.test.cjs
+python -m compileall -q app.py services scraping scripts tests
 ```
 
 ## Estrutura principal

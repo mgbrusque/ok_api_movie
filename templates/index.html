@@ -19,7 +19,7 @@
         <div class="controls">
           <div class="auth-controls">
             <span id="authUsername" class="auth-username" hidden></span>
-            <button id="loginBtn" type="button" class="btn-secondary" data-i18n="buttonLogin">Login</button>
+            <button id="loginBtn" type="button" class="btn-secondary" data-i18n="buttonAdminLogin">Admin</button>
             <button id="logoutBtn" type="button" class="btn-secondary" data-i18n="buttonLogout" hidden>Sair</button>
           </div>
           <div class="toggle-container">
@@ -87,7 +87,23 @@
           </form>
         </div>
     </div>
+    <section id="okruPanel" class="okru-panel" aria-labelledby="okruTitle">
+        <div class="okru-heading">
+            <strong id="okruTitle" data-i18n="okruTitle">Conta do OK.ru</strong>
+            <span id="okruAccountName" hidden></span>
+        </div>
+        <p id="okruStatus" class="admin-status" role="status" aria-live="polite"></p>
+        <div class="okru-actions">
+            <button id="okruLoginBtn" type="button" class="btn-secondary" data-i18n="okruOauthLogin" disabled>Entrar com OK.ru</button>
+            <button id="okruDisconnectBtn" type="button" class="btn-secondary" data-i18n="okruDisconnect" hidden>Desconectar</button>
+        </div>
+        <p data-i18n="okruOauthHelp">Você entra e autoriza o acesso no próprio OK.ru. A busca atual permanece pública; a pesquisa de vídeos de amigos ainda não está disponível.</p>
+    </section>
     <div><h5 id="totalResults"></h5></div>
+    <div class="search-feedback">
+        <p id="searchStatus" role="status" aria-live="polite"></p>
+        <button id="retrySearchBtn" type="button" class="btn-secondary" data-i18n="searchRetry" hidden>Tentar novamente</button>
+    </div>
     <div id="videoResults"></div>
 
     <button id="scrollTopBtn" class="scroll-top" type="button" aria-label="Voltar ao topo">&uarr;</button>
@@ -151,7 +167,7 @@
         <div class="login-modal-content" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
             <button id="closeLoginBtn" class="close-login" type="button" aria-label="Fechar">&times;</button>
             <h3 id="loginTitle" data-i18n="loginTitle">Acesso administrativo</h3>
-            <p data-i18n="loginDescription">Entre para enviar filmes ao servidor.</p>
+            <p data-i18n="loginDescription">Entre para acessar as ferramentas administrativas do servidor.</p>
             <form id="loginForm">
                 <label for="adminUsername" data-i18n="labelUsername">Usuário</label>
                 <input id="adminUsername" name="username" type="text" autocomplete="username" required maxlength="80">
@@ -166,6 +182,7 @@
     <script src="{{ url_for('static', filename='js/translations.js') }}"></script>
     <script src="{{ url_for('static', filename='js/utils.js') }}"></script>
     <script src="{{ url_for('static', filename='js/auth.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/okru.js') }}"></script>
     <script src="{{ url_for('static', filename='js/modal.js') }}"></script>
     <script src="{{ url_for('static', filename='js/search.js') }}"></script>
     <script src="{{ url_for('static', filename='js/script.js') }}"></script>

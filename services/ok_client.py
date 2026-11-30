@@ -2,17 +2,18 @@ import logging
 import json
 import os
 import tempfile
-from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import requests
 import yt_dlp
 
 from utils.media import formatar_duracao
+from services.ok_session import (
+    OkRuError, TIMEOUT, clear_validation_cache, cookies_path, new_session,
+    read_cookies, validate_session,
+)
 
 SEARCH_URL = "https://ok.ru/web-api/v2/video/fetchSearchResult"
-BASE_DIR = Path(__file__).resolve().parent.parent
-COOKIES_FILE = Path(os.environ.get("OKRU_COOKIES_FILE", str(BASE_DIR / "scraping" / "okru_cookies.json")))
 COOKIE_DOMAINS = ("ok.ru", "okcdn.ru", "mycdn.me")
 
 
@@ -21,12 +22,13 @@ def _safe_cookie_value(value: Any) -> str:
 
 
 def _build_cookiefile_for_yt_dlp() -> Optional[str]:
-    if not COOKIES_FILE.exists():
+    cookie_path = cookies_path()
+    if not cookie_path.exists():
         return None
     try:
-        raw = json.loads(COOKIES_FILE.read_text(encoding="utf-8"))
+        raw = json.loads(cookie_path.read_text(encoding="utf-8"))
     except Exception as exc:  # pylint: disable=broad-except
-        logging.warning("Falha lendo cookies para yt-dlp em %s: %s", COOKIES_FILE, exc)
+        logging.warning("Falha lendo cookies para yt-dlp: %s", type(exc).__name__)
         return None
 
     if not isinstance(raw, list):
@@ -81,18 +83,19 @@ def _build_cookiefile_for_yt_dlp() -> Optional[str]:
     return tmp.name
 
 
-def buscar_videos(query: str, offset: int, duration: str = "", hd_quality: str = "") -> Dict[str, Any]:
-    """
-    Consulta a API do OK.ru para buscar vídeos ou canais.
-    """
+def buscar_videos(query: str, offset: int, duration: str = "", hd_quality: str = "",
+                  *, authenticated: bool = False) -> Dict[str, Any]:
+    """Search videos only; pagination counts upstream rows before deduplication."""
     payload = {
         "id": 25,
         "parameters": {
+            "displayMode": "Movie",
             "searchQuery": query,
-            "currentStateId": "video",
+            "currentStateId": "video" if authenticated else "anonymVideo",
             "durationType": duration or "ANY",
             "hd": hd_quality == "ON",
             "videosOffset": offset,
+            "channelsOffset": 0,
             "filters": {
                 "st.cmd": "searchResult",
                 "st.mode": "Movie",
@@ -105,37 +108,42 @@ def buscar_videos(query: str, offset: int, duration: str = "", hd_quality: str =
     if duration:
         payload["parameters"]["filters"]["st.vln"] = duration
 
-    logging.debug("OK.ru payload: %s", payload)
-    response = requests.post(
-        SEARCH_URL,
-        json=payload,
-        headers={
-            "User-Agent": "Mozilla/5.0",
-            "Accept": "application/json, text/plain, */*",
-            "Content-Type": "application/json",
-        },
-    )
-
-    logging.debug("OK.ru status=%s body=%s", response.status_code, response.text[:2000])
+    cookies = read_cookies() if authenticated else []
+    with new_session(cookies) as client:
+        if authenticated:
+            validate_session(client, cookies)
+        try:
+            response = client.post(SEARCH_URL, json=payload, timeout=TIMEOUT)
+        except requests.Timeout as exc:
+            raise OkRuError("okru_timeout", "O OK.ru demorou para responder. Tente novamente.", 504) from exc
+        except requests.RequestException as exc:
+            raise OkRuError("okru_network_error", "Não foi possível conectar ao OK.ru.") from exc
+    if response.status_code in (401, 403):
+        clear_validation_cache()
+        code = "okru_session_expired" if authenticated else "okru_access_denied"
+        raise OkRuError(code, "O OK.ru recusou o acesso à busca.", 401 if authenticated else 502)
+    if response.status_code == 429:
+        raise OkRuError("okru_rate_limited", "O OK.ru limitou as consultas. Aguarde antes de tentar novamente.", 429)
     if response.status_code != 200:
-        return {"videos": [], "totalCount": 0}
-
+        raise OkRuError("okru_upstream_error", "O OK.ru está indisponível no momento.")
     try:
         data = response.json()
-    except Exception as exc:
-        logging.warning("Erro parseando JSON OK.ru: %s", exc)
-        return {"videos": [], "totalCount": 0}
-
-    videos = _extrair_videos(data)
-    if videos is not None:
-        return videos
-
-    canais = _extrair_canais(data)
-    if canais is not None:
-        return canais
-
-    logging.info("Nenhum vídeo ou canal retornado para query '%s'", query)
-    return {"videos": [], "totalCount": 0}
+    except ValueError as exc:
+        raise OkRuError("okru_invalid_response", "O OK.ru retornou uma resposta inválida.") from exc
+    if not isinstance(data, dict):
+        raise OkRuError("okru_invalid_response", "O OK.ru retornou uma resposta inválida.")
+    if data.get("success") is not True:
+        error = data.get("error") or {}
+        code = str(error.get("errorCode", "")).lower() if isinstance(error, dict) else ""
+        if any(token in code for token in ("rate", "too.many", "limit.exceeded")):
+            raise OkRuError("okru_rate_limited", "O OK.ru limitou as consultas. Aguarde antes de tentar novamente.", 429)
+        if (isinstance(error, dict) and error.get("type") == 102) or any(
+                token in code for token in ("auth", "login", "session", "access.denied", "forbidden")):
+            clear_validation_cache()
+            raise OkRuError("okru_session_expired" if authenticated else "okru_access_denied",
+                            "O OK.ru recusou o acesso à busca.", 401 if authenticated else 502)
+        raise OkRuError("okru_upstream_error", "O OK.ru não conseguiu realizar a busca.")
+    return _extrair_videos(data, offset)
 
 
 def _extract_video_info(video_id: str) -> Dict[str, Any]:
@@ -328,48 +336,51 @@ def _pick_direct(fmts: List[dict], target_height: Optional[int] = None) -> Optio
     return sorted(fmts, key=score, reverse=True)[0]
 
 
-def _extrair_videos(data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-    video_list = data.get("result", {}).get("videos", {}).get("list", [])
-    total_count = data.get("result", {}).get("videos", {}).get("totalCount", 0)
-    if not video_list:
-        return None
+def _extrair_videos(data: Dict[str, Any], offset: int = 0) -> Dict[str, Any]:
+    result = data.get("result")
+    if not isinstance(result, dict):
+        raise OkRuError("okru_invalid_response", "O formato da resposta do OK.ru mudou.")
+    # A channel-only response must never become playable video cards.
+    section = result.get("videos")
+    if section is None and "channels" in result:
+        return {"videos": [], "totalCount": 0, "nextOffset": offset, "hasMore": False}
+    if not isinstance(section, dict) or not isinstance(section.get("list"), list):
+        raise OkRuError("okru_invalid_response", "O formato da resposta do OK.ru mudou.")
+    video_list = section["list"]
+    total_count = section.get("totalCount", 0)
+    if not isinstance(total_count, int) or isinstance(total_count, bool) or total_count < 0:
+        raise OkRuError("okru_invalid_response", "O formato da resposta do OK.ru mudou.")
 
     resultado: List[Dict[str, Any]] = []
     logging.info("Encontrado %s videos", len(video_list))
     for video in video_list:
+        if not isinstance(video, dict):
+            continue
         movie = video.get("movie", {})
+        if not isinstance(movie, dict) or not movie.get("id"):
+            continue
         duracao_ms = movie.get("duration", 0)
+        if not isinstance(duracao_ms, (int, float)) or duracao_ms < 0:
+            duracao_ms = 0
+        thumbnail = movie.get("thumbnail")
         resultado.append(
             {
-                "id": movie.get("id", ""),
+                "id": str(movie["id"]),
                 "title": movie.get("title", "Sem titulo"),
-                "thumbnail": movie.get("thumbnail", {}).get("big", ""),
-                "views": video.get("viewsCount", 0),
+                "thumbnail": thumbnail.get("big", "") if isinstance(thumbnail, dict) else "",
+                "views": video.get("viewsCount", movie.get("totalViews", 0)),
                 "likes": movie.get("likesCount", 0),
                 "duration": formatar_duracao(duracao_ms),
+                "durationMs": duracao_ms,
+                "height": movie.get("height"),
+                "width": movie.get("width"),
+                "totalViews": movie.get("totalViews"),
+                "likesCount": movie.get("likesCount", 0),
             }
         )
-    return {"videos": resultado, "totalCount": total_count}
-
-
-def _extrair_canais(data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-    channel_list = data.get("result", {}).get("channels", {}).get("list", [])
-    total_count = data.get("result", {}).get("channels", {}).get("totalCount", 0)
-    if not channel_list:
-        return None
-
-    resultado: List[Dict[str, Any]] = []
-    logging.info("Encontrado %s canais/album", len(channel_list))
-    for channel in channel_list:
-        album = channel.get("album", {})
-        resultado.append(
-            {
-                "id": album.get("id", ""),
-                "title": album.get("name", "Sem titulo"),
-                "thumbnail": album.get("imageUrl", ""),
-                "views": album.get("views", 0),
-                "likes": 0,
-                "duration": f"{album.get('videoCount', 0)} videos",
-            }
-        )
-    return {"videos": resultado, "totalCount": total_count}
+    next_offset = offset + len(video_list)
+    has_more = section.get("hasMore")
+    if not isinstance(has_more, bool):
+        has_more = next_offset < total_count
+    return {"videos": resultado, "totalCount": total_count,
+            "nextOffset": next_offset, "hasMore": bool(video_list) and has_more}
