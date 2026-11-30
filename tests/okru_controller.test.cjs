@@ -5,7 +5,7 @@ const vm = require('node:vm');
 
 function setup(href = 'https://miseriaflix.vercel.app/') {
     const elements = {}, requests = [], queue = [], redirects = [], history = [];
-    const document = { getElementById(id) {
+    const document = { addEventListener() {}, getElementById(id) {
         return elements[id] ||= { listeners: {}, dataset: {}, addEventListener(type, callback) { this.listeners[type] = callback; } };
     } };
     let csrfRefreshes = 0;

@@ -9,23 +9,24 @@
 </head>
 <body>
     
-    <div id="searchContainer">
-        <!-- LOGO à esquerda -->
+    <header id="searchContainer">
+      <div class="header-toolbar">
+        <div class="brand-controls">
         <a href="/" class="logo">
           <img src="{{ url_for('static', filename='img/logo.png') }}" alt="Logo" />
         </a>
       
-        <!-- CONTROLES à direita -->
-        <div class="controls">
           <div class="auth-controls">
             <span id="authUsername" class="auth-username" hidden></span>
             <button id="loginBtn" type="button" class="btn-secondary" data-i18n="buttonAdminLogin">Admin</button>
             <button id="logoutBtn" type="button" class="btn-secondary" data-i18n="buttonLogout" hidden>Sair</button>
           </div>
+        </div>
+        <div class="header-preferences">
           <div class="toggle-container">
             <span class="icon" aria-hidden="true">🌙</span>
             <label class="toggle-switch">
-              <input type="checkbox" id="toggle-theme">
+              <input type="checkbox" id="toggle-theme" aria-label="Alternar tema">
               <span class="slider"></span>
             </label>
             <span class="icon" aria-hidden="true">☀️</span>
@@ -38,28 +39,50 @@
             <button type="button" class="lang-option" data-lang="es">ES</button>
           </div>
       
+          <details id="okruAccountMenu" class="okru-account">
+            <summary id="okruAccountToggle" class="okru-account-toggle">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg>
+              <span>OK.ru</span>
+              <span class="okru-account-dot" aria-hidden="true"></span>
+            </summary>
+            <section id="okruPanel" class="okru-panel" aria-labelledby="okruTitle">
+              <strong id="okruTitle" data-i18n="okruTitle">Conta do OK.ru</strong>
+              <span id="okruAccountName" hidden></span>
+              <p id="okruStatus" class="admin-status" role="status" aria-live="polite"></p>
+              <div class="okru-actions">
+                <button id="okruLoginBtn" type="button" class="btn-secondary" data-i18n="okruOauthLogin" disabled>Entrar com OK.ru</button>
+                <button id="okruDisconnectBtn" type="button" class="btn-secondary" data-i18n="okruDisconnect" hidden>Desconectar</button>
+              </div>
+              <p class="okru-help" data-i18n="okruOauthHelp">O login identifica sua conta. A busca continua pública.</p>
+            </section>
+          </details>
+        </div>
+      </div>
           <form id="searchForm">
+           <div class="search-filters">
+            <div class="filter-field source-field">
             <label for="fonte" data-i18n="labelSource">Fonte:</label>
             <select id="fonte" name="fonte">
               <option value="API" data-i18n="optionSourceApi">API</option>  
               <option value="BD" data-i18n="optionSourceDb">Banco</option>
             </select>
+            </div>
             
             <!-- filtros só da API -->
             <div id="filters-api" class="filters">
+             <div class="filter-field">
               <label for="duration" data-i18n="labelDurationApi">Duração:</label>
               <select id="duration" name="duration">
                 <option value="" data-i18n="optionDurationAny">Qualquer duração</option>
                 <option value="LONG" data-i18n="optionDurationLong">Longo</option>
                 <option value="SHORT" data-i18n="optionDurationShort">Curto</option>
               </select>
-
-              <label for="hd" data-i18n="labelHd">HD:</label>
-              <input type="checkbox" id="hd" name="hd">
+             </div>
             </div>
 
             <!-- filtros só do Banco -->
             <div id="filters-bd" class="filters" style="display:none">
+             <div class="filter-field">
               <label for="duration_bd" data-i18n="labelDurationBd">Duração:</label>
               <select id="duration_bd" name="duration_bd">
                 <option value="" data-i18n="optionDurationBdAll">Todas</option>
@@ -71,7 +94,8 @@
                 <option value="161-200" data-i18n="optionDurationBd161_200">161-200 min</option>
                 <option value="201+" data-i18n="optionDurationBd201Plus">> 201 min</option>
               </select>
-
+             </div>
+             <div class="filter-field">
               <label for="order_bd" data-i18n="labelOrder">Ordem:</label>
               <select id="order_bd" name="order_bd">
                 <option value="tempo_desc" data-i18n="optionOrderTimeDesc">Tempo decrescente</option>
@@ -80,25 +104,15 @@
                 <option value="nome_desc" data-i18n="optionOrderNameDesc">Nome Z-A</option>
                 <option value="random" data-i18n="optionOrderRandom">Aleatório</option>
               </select>
+             </div>
             </div>
-      
+           </div>
+           <div class="search-query">
             <input type="text" id="query" data-i18n-placeholder="placeholderSearch" placeholder="Digite o que deseja buscar..." required>
             <button type="submit" data-i18n="buttonSearch">Buscar</button>
+           </div>
           </form>
-        </div>
-    </div>
-    <section id="okruPanel" class="okru-panel" aria-labelledby="okruTitle">
-        <div class="okru-heading">
-            <strong id="okruTitle" data-i18n="okruTitle">Conta do OK.ru</strong>
-            <span id="okruAccountName" hidden></span>
-        </div>
-        <p id="okruStatus" class="admin-status" role="status" aria-live="polite"></p>
-        <div class="okru-actions">
-            <button id="okruLoginBtn" type="button" class="btn-secondary" data-i18n="okruOauthLogin" disabled>Entrar com OK.ru</button>
-            <button id="okruDisconnectBtn" type="button" class="btn-secondary" data-i18n="okruDisconnect" hidden>Desconectar</button>
-        </div>
-        <p data-i18n="okruOauthHelp">Você entra e autoriza o acesso no próprio OK.ru. A busca atual permanece pública; a pesquisa de vídeos de amigos ainda não está disponível.</p>
-    </section>
+    </header>
     <div><h5 id="totalResults"></h5></div>
     <div class="search-feedback">
         <p id="searchStatus" role="status" aria-live="polite"></p>

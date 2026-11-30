@@ -28,7 +28,6 @@
             totalResults,
             fonteSelect,
             durationSelectApi,
-            hdCheckbox,
             durationSelectBd,
             orderSelectBd,
             scrollTopBtn,
@@ -106,7 +105,6 @@
                 return {
                     fonte,
                     duration: durationSelectApi.value,
-                    hd: hdCheckbox.checked ? "ON" : "",
                     okru_authenticated: okruAccountCheckbox && okruAccountCheckbox.checked && loggedIn ? "1" : ""
                 };
             }
@@ -255,12 +253,6 @@
             });
 
             durationSelectApi.addEventListener("change", () => {
-                const queryInput = document.getElementById("query").value.trim();
-                const filtros = coletarFiltros();
-                buscarVideos(queryInput, true, filtros);
-            });
-
-            hdCheckbox.addEventListener("change", () => {
                 const queryInput = document.getElementById("query").value.trim();
                 const filtros = coletarFiltros();
                 buscarVideos(queryInput, true, filtros);

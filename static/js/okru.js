@@ -10,6 +10,18 @@
         const disconnectButton = document.getElementById("okruDisconnectBtn");
         const status = document.getElementById("okruStatus");
         const accountName = document.getElementById("okruAccountName");
+        const accountMenu = document.getElementById("okruAccountMenu");
+        const accountToggle = document.getElementById("okruAccountToggle");
+
+        document.addEventListener("click", event => {
+            if (!accountMenu.contains(event.target)) accountMenu.open = false;
+        });
+        accountMenu.addEventListener("keydown", event => {
+            if (event.key === "Escape") {
+                accountMenu.open = false;
+                accountToggle.focus();
+            }
+        });
 
         const errors = {
             okru_oauth_not_configured: "okruOauthNotConfigured",
@@ -28,6 +40,7 @@
             status.dataset.state = statusKey === "okruOauthConnected" ? "success" : "";
             accountName.textContent = name;
             accountName.hidden = !connected;
+            accountMenu.dataset.connected = String(connected);
         }
 
         async function request(url, options = {}) {
@@ -61,6 +74,7 @@
                 await callback();
             } catch (error) {
                 statusKey = errors[error.code] || "okruOauthError";
+                accountMenu.open = true;
             } finally {
                 busy = false;
                 render();
@@ -91,6 +105,7 @@
             const url = new URL(window.location.href);
             const outcome = url.searchParams.get("okru_login");
             if (outcome && outcome !== "success") {
+                accountMenu.open = true;
                 statusKey = outcome === "cancelled" ? "okruOauthCancelled" :
                     outcome === "expired" ? "okruOauthExpired" : "okruOauthError";
             }

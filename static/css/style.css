@@ -124,78 +124,99 @@
   /*--------------------------
     Cabeçalho / Busca
   ---------------------------*/
-  #searchContainer {
-    padding: 0.75rem 1rem;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 1rem;
-    background: var(--card-bg);
-    box-shadow: 0 2px 4px var(--card-shadow);
-  }
-  
-  .toggle-container { display: flex; align-items: center; gap: 0.25rem; }
-  .auth-controls { display: flex; align-items: center; gap: 0.4rem; }
-  .auth-username { font-size: 0.85rem; font-weight: 600; max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
-  .language-switch { display: flex; align-items: center; gap: 0.35rem; }
-  .lang-option {
-    background: transparent;
-    border: none;
-    color: var(--lang-inactive-color);
-    font-weight: 700;
-    font-size: 0.95rem;
-    cursor: pointer;
-    padding: 0.2rem 0.15rem;
-    transition: color 0.2s, transform 0.15s;
-  }
-  .lang-option.active { color: var(--lang-active-color); }
-  .lang-option:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 2px; }
-  .lang-option:hover { transform: translateY(-1px); }
-  .lang-divider { color: var(--lang-inactive-color); opacity: 0.6; }
-  
-  /* Toggle switch */
-  .toggle-switch { position: relative; width: 46px; height: 24px; }
-  .toggle-switch input { opacity: 0; width: 0; height: 0; }
-  
-  .toggle-switch .slider {
-    position: absolute; inset: 0;
-    background: #ccc; border-radius: 24px;
-    transition: background 0.3s;
-  }
-  .toggle-switch .slider::before {
-    content: ""; position: absolute;
-    height: 18px; width: 18px; left: 3px; bottom: 3px;
-    background: #fff; border-radius: 50%;
-    transition: transform 0.3s;
-  }
-  .toggle-switch input:checked + .slider { background: var(--accent-color); }
-  .toggle-switch input:checked + .slider::before { transform: translateX(22px); }
-  
-  /* Formulário */
-  /*.search-row { flex: 1 1 320px; }*/
-  #searchForm { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-  
-  #searchForm .filters { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
-  
-  #searchForm select,
-  #searchForm input[type="text"] {
-    padding: 0.35rem 0.5rem;
-    border: 1px solid #c7c7c7;
-    border-radius: 4px;
-    background: var(--input-bg);
-    color: var(--text-color);
-    font-size: 0.9rem;
-  }
-  
-  #searchForm button {
-    padding: 0.45rem 1rem;
-    border: none; border-radius: 4px;
-    background: var(--accent-color); color: #fff;
-    cursor: pointer; font-size: 0.9rem;
-    transition: opacity 0.2s;
-  }
-  #searchForm button:hover { opacity: 0.9; }
-  
+#searchContainer {
+  display: grid;
+  gap: 14px;
+  padding: 14px 20px;
+  background: var(--card-bg);
+  box-shadow: 0 2px 4px var(--card-shadow);
+}
+.header-toolbar, .brand-controls, .header-preferences, .auth-controls {
+  display: flex;
+  align-items: center;
+}
+.header-toolbar { justify-content: space-between; gap: 16px; min-width: 0; }
+.brand-controls { gap: 12px; min-width: 0; }
+.header-preferences { gap: 16px; flex-shrink: 0; }
+.auth-controls { gap: 7px; min-width: 0; }
+.auth-controls .btn-secondary { min-height: 36px; padding: 5px 10px; font-size: 0.8rem; }
+.auth-username { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8rem; font-weight: 600; }
+.toggle-container { display: flex; align-items: center; gap: 6px; }
+.toggle-container .icon { font-size: 0.85rem; }
+.language-switch { display: flex; align-items: center; gap: 5px; }
+.lang-option {
+  border: none;
+  background: transparent;
+  color: var(--lang-inactive-color);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 8px 3px;
+  cursor: pointer;
+}
+.lang-option.active { color: var(--lang-active-color); }
+.lang-option:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 2px; }
+.lang-divider { color: var(--lang-inactive-color); opacity: 0.35; }
+.toggle-switch { position: relative; display: block; width: 40px; height: 22px; flex-shrink: 0; }
+.toggle-switch input { opacity: 0; width: 0; height: 0; }
+.toggle-switch .slider { position: absolute; inset: 0; background: #aaa; border-radius: 24px; cursor: pointer; transition: background 0.2s; }
+.toggle-switch .slider::before { content: ''; position: absolute; width: 16px; height: 16px; left: 3px; bottom: 3px; border-radius: 50%; background: #fff; transition: transform 0.2s; }
+.toggle-switch input:checked + .slider { background: var(--accent-color); }
+.toggle-switch input:checked + .slider::before { transform: translateX(18px); }
+.toggle-switch input:focus-visible + .slider { outline: 2px solid var(--accent-color); outline-offset: 3px; }
+#searchForm { display: grid; grid-template-columns: minmax(240px, 0.8fr) minmax(260px, 1.2fr); align-items: end; gap: 16px; min-width: 0; }
+.search-filters { display: flex; align-items: start; gap: 12px; min-width: 0; }
+.filter-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; flex: 1; }
+.source-field { flex: 0 0 84px; }
+#searchForm .filters { display: flex; gap: 12px; flex: 1; min-width: 0; }
+#searchForm label { font-size: 0.72rem; opacity: 0.75; white-space: nowrap; }
+#searchForm select, #searchForm input[type="text"] {
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  padding: 8px 10px;
+  border: 1px solid #8886;
+  border-radius: 6px;
+  background: var(--input-bg);
+  color: var(--text-color);
+  font: inherit;
+  font-size: 0.85rem;
+}
+#searchForm select:focus-visible, #query:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 2px; }
+.search-query { display: flex; align-items: center; gap: 8px; min-width: 0; }
+#query { flex: 1; }
+#searchForm button { height: 40px; padding: 8px 18px; border: none; border-radius: 6px; background: var(--accent-color); color: #fff; font: inherit; font-size: 0.85rem; cursor: pointer; flex-shrink: 0; }
+#searchForm button:hover { opacity: 0.9; }
+@media (min-width: 1280px) {
+  #searchContainer { grid-template-columns: auto minmax(0, 1fr) auto; align-items: end; column-gap: 24px; }
+  .header-toolbar { display: contents; }
+  .brand-controls { grid-column: 1; grid-row: 1; align-self: end; min-height: 40px; }
+  .header-preferences { grid-column: 3; grid-row: 1; align-self: end; min-height: 40px; }
+  #searchForm { grid-column: 2; grid-row: 1; grid-template-columns: auto minmax(180px, 1fr); }
+  #searchForm .filters { flex: 0 1 auto; }
+  #searchForm .filters .filter-field { width: 168px; }
+  #searchForm #filters-bd .filter-field { width: 145px; }
+}
+@media (max-width: 700px) {
+  #searchContainer { padding: 12px 16px; }
+  #searchForm { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .header-preferences { gap: 10px; }
+}
+@media (max-width: 540px) {
+  #searchContainer { padding: 12px; gap: 12px; }
+  .header-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; }
+  .brand-controls { grid-column: 1; grid-row: 1; gap: 8px; }
+  .header-preferences { display: contents; }
+  .toggle-container { grid-column: 1; grid-row: 2; min-height: 36px; }
+  .language-switch { grid-column: 2; grid-row: 2; justify-self: end; }
+  .okru-account { grid-column: 2; grid-row: 1; justify-self: end; }
+  .auth-username { max-width: 80px; }
+  #searchForm .filters, .search-filters { gap: 8px; }
+  .source-field { flex-basis: 76px; }
+  #searchForm select, #searchForm input[type="text"], #searchForm button { height: 44px; }
+  #searchForm input[type="text"] { font-size: 1rem; }
+}
+
   /*--------------------------
     Indicador de total
   ---------------------------*/
@@ -490,7 +511,6 @@
   Responsividade
 ---------------------------*/
 @media (max-width: 768px) {
-  #searchContainer { flex-direction: column; align-items: flex-start; }
   #videoResults   { grid-template-columns: 1fr; }  /* um card por linha */
   .modal-content { max-height: 92vh; }
   .modal-content iframe { height: 260px; }
@@ -564,122 +584,8 @@
    Ajustes Mobile ≤ 480 px
    ========================= */
 @media (max-width: 480px) {
-
-    /* container vira coluninha */
-    #searchContainer{
-      flex-direction: column;
-      align-items: stretch;
-      gap: .75rem;
-    }
-  
-    /* lua/sol + toggle ocupam uma linha sozinhos */
-    .toggle-container{
-      justify-content: flex-start;
-      margin-bottom: .25rem;
-    }
-  
-    /* formulário em coluna */
-    #searchForm{
-      flex-direction: column;
-      gap: .5rem;
-    }
-  
-    /* filtros na mesma linha, mas 100% de largura */
-    #searchForm .filters{
-      width: 100%;
-      justify-content: space-between;
-    }
-  
-    /* campos ocupam toda a largura */
-    #searchForm select,
-    #searchForm input[type="text"],
-    #searchForm button{
-      width: 100%;
-    }
-  
-    /* dá um respirinho pro botão */
-    #searchForm button{
-      margin-top: .25rem;
-    }
-  
-    /* grid vira lista (já era 1fr no ≤ 768, mas pra garantir) */
-    #videoResults{
-      grid-template-columns: 1fr;
-      gap: 1rem;
-    }
-
-    /* deixa título um pouco menor */
-    .video-card h3{
-      font-size: .9rem;
-    }
-  }
-  
-  /* =========================================================
-   CABEÇALHO:  1 linha em desktop  |  bloco centralizado no mobile
-   ========================================================= */
-
-/* ----- DESKTOP / TABLET  ≥ 600 px ----- */
-@media (min-width: 600px) {
-
-  /* 1) Logo à esquerda – controles numa linha só à direita */
-  #searchContainer{
-    justify-content: space-between;   /* logo ⇠⇢ controles */
-    flex-wrap: nowrap;                /* NADA de quebra pra 2ª linha */
-  }
-
-  /* 2) Bloco com toggle + form fica tudo inline */
-  .controls{
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-    flex: 1;                          /* pode ocupar o resto do espaço */
-    min-width: 0;                     /* permite encolher sem quebrar */
-  }
-
-  /* 3) Form vira flex-inline também, sem quebrar */
-  #searchForm{
-    display: flex;
-    align-items: center;
-    flex-wrap: nowrap;                /* mantém 1 linha */
-    gap: .5rem;
-    flex: 1;
-    min-width: 0;
-  }
-
-  /* 4) Faz o input de texto se adaptar, sem empurrar tudo */
-  #query{
-    flex: 1 1 180px;                  /* cresce e encolhe, mínimo 180px */
-    min-width: 120px;
-  }
-}
-
-/* ----- MOBILE  ≤ 480 px -----  (ajusta centralização) */
-@media (max-width: 480px) {
-
-  /* mantém coluna, mas centraliza todo o cabeçalho na tela */
-  #searchContainer{
-    flex-direction: column;
-    align-items: center;              /* centraliza logo + campos */
-    max-width: 320px;                 /* largura “cartão” */
-    margin: 0 auto;                   /* centra no viewport */
-  }
-
-  /* controles em coluna, alinhados no centro */
-  .controls{
-    flex-direction: column;
-    align-items: stretch;
-    width: 100%;
-  }
-
-  #searchForm{
-    flex-direction: column;
-    width: 100%;
-  }
-
-  /* larga full-width pros campos */
-  #searchForm select,
-  #searchForm input[type="text"],
-  #searchForm button{ width: 100%; }
+  #videoResults { grid-template-columns: 1fr; gap: 1rem; }
+  .video-card h3 { font-size: 0.9rem; }
 }
 
 /* ----- LOGO (tamanho) ----- */
@@ -688,24 +594,44 @@
   display: block;
 }
 
-.okru-panel {
-  max-width: 1100px;
-  margin: 20px auto;
-  padding: 18px;
-  border: 1px solid #8886;
-  border-radius: 12px;
-}
-.okru-panel[hidden], .okru-actions[hidden] { display: none; }
-.okru-heading, .okru-actions {
+.okru-account { position: relative; flex: 0 0 auto; }
+.okru-account-toggle {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
+  gap: 6px;
+  min-height: 32px;
+  padding: 5px 7px;
+  border-radius: 5px;
+  list-style: none;
+  cursor: pointer;
+  font-size: 0.78rem;
+  color: var(--text-color);
+  opacity: 0.75;
 }
-.okru-heading { justify-content: space-between; }
-.okru-panel details { margin: 16px 0; }
-.okru-panel summary { cursor: pointer; }
-.okru-actions input[type="file"] { max-width: 100%; }
+.okru-account-toggle::-webkit-details-marker { display: none; }
+.okru-account-toggle:hover, .okru-account[open] .okru-account-toggle { background: var(--input-bg); opacity: 1; }
+.okru-account-toggle:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 2px; }
+.okru-account-dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: 0.4; }
+.okru-account[data-connected="true"] .okru-account-dot { background: #2eaf66; opacity: 1; }
+.okru-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 1250;
+  width: min(280px, calc(100vw - 32px));
+  padding: 14px;
+  border: 1px solid #8886;
+  border-radius: 8px;
+  background: var(--card-bg);
+  box-shadow: 0 6px 20px var(--card-shadow);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+.okru-panel > strong, #okruAccountName { display: block; }
+#okruAccountName { margin-top: 6px; overflow-wrap: anywhere; }
+.okru-panel .admin-status { margin: 6px 0 10px; font-size: inherit; }
+.okru-panel .btn-secondary { min-height: 30px; padding: 4px 8px; font-size: 0.78rem; }
+.okru-help { margin: 10px 0 0; opacity: 0.65; font-size: 0.75rem; }
 .search-feedback { text-align: center; margin: 12px; }
 #searchStatus[data-state="error"] { color: #d43f3a; }
 .video-api-meta { font-size: 0.8rem; opacity: 0.85; line-height: 1.6; }

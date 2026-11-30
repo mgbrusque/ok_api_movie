@@ -120,7 +120,6 @@ document.addEventListener("DOMContentLoaded", function () {
             totalResults,
             fonteSelect: document.getElementById("fonte"),
             durationSelectApi: document.getElementById("duration"),
-            hdCheckbox: document.getElementById("hd"),
             durationSelectBd: document.getElementById("duration_bd"),
             orderSelectBd: document.getElementById("order_bd"),
             scrollTopBtn: document.getElementById("scrollTopBtn"),
