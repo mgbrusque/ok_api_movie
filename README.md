@@ -348,7 +348,13 @@ rodando nessa porta, basta compilar e recarregar a página.
 - No player incorporado do OK.ru, use o mouse ou o ponteiro do Magic Remote.
   Como ele é de outro domínio, suas teclas podem ficar dentro do próprio player;
   o botão Voltar acima dele permanece disponível.
-- F11 amplia a janela no notebook. “Tela cheia” solicita o fullscreen do navegador.
+- A seleção de qualidade do player direto usa OK/Enter para abrir e confirmar,
+  setas para escolher e Esc/Voltar para cancelar. Depois de confirmar, as setas
+  voltam a navegar entre os controles.
+- “Tela cheia” expande o vídeo e sobrepõe os controles, que somem após inatividade.
+  Setas ou o ponteiro nas bordas revelam os controles. Esc/Voltar primeiro sai da
+  tela cheia; o botão “Sair da tela cheia” também permanece acessível pelo ponteiro.
+  Quando o navegador não oferece fullscreen nativo, o vídeo ocupa a área do app.
 
 O player oficial abre por padrão. “Testar player direto” tenta obter formatos
 públicos com `yt-dlp` e oferece pausa, avanço, posição e qualidade. Não utiliza
