@@ -44,8 +44,10 @@ from services.ok_oauth import (
 from services.tmdb_client import buscar_info_tmdb
 from services.video_repository import buscar_videos_bd
 from utils.media import normalize_image_url
+from services.tv_routes import tv
 
 app = Flask(__name__)
+app.register_blueprint(tv)
 logging.basicConfig(level=logging.INFO)
 
 

@@ -1,15 +1,9 @@
 {
-	"version": 2,
-	"builds": [
-		{
-			"src": "app.py",
-			"use": "@vercel/python"
-		}
-	],
-	"routes": [
-		{
-			"src": "/(.*)",
-			"dest": "/app.py"
-		}
-	]
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "flask",
+  "buildCommand": "npm --prefix tv ci && npm --prefix tv run build:vercel",
+  "rewrites": [
+    { "source": "/tv", "destination": "/static/tv/index.html" },
+    { "source": "/tv/", "destination": "/static/tv/index.html" }
+  ]
 }

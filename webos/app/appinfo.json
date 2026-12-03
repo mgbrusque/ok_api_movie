@@ -1,0 +1,16 @@
+{
+  "id": "com.miseriaflix.tv",
+  "version": "0.1.1",
+  "vendor": "MiseriaFlix",
+  "type": "web",
+  "main": "index.html",
+  "title": "MisériaFlix TV",
+  "appDescription": "Pesquisa e reprodução de vídeos do OK.ru",
+  "icon": "icon.png",
+  "largeIcon": "largeIcon.png",
+  "resolution": "1920x1080",
+  "bgColor": "#101114",
+  "iconColor": "#101114",
+  "disableBackHistoryAPI": false,
+  "requiredACG": []
+}

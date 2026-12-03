@@ -11,3 +11,8 @@ scraping/okru_cookies.json
 scraping/okru-browser-profile/
 scraping/artifacts/
 data/
+node_modules/
+static/tv/
+webos/build/
+webos/dist/
+public/

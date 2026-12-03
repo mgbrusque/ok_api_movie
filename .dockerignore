@@ -14,5 +14,10 @@ scraping/okru-browser-profile
 scraping/artifacts
 data
 tests
+**/node_modules
+webos/build
+webos/dist
+static/tv
+public
 *.log
 *.sqlite*

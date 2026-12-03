@@ -26,6 +26,12 @@ jobs:
           node-version: "22"
       - name: Search controller tests
         run: node --test tests/*.test.cjs
+      - name: Install TV dependencies
+        run: npm --prefix tv ci
+      - name: TV navigation tests
+        run: npm --prefix tv test
+      - name: Build TV application
+        run: npm --prefix tv run build:vercel
       - name: Compile Python sources
         run: python -m compileall -q app.py services scraping scripts tests
       - name: Validate Compose files

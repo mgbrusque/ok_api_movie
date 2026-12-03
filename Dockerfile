@@ -1,3 +1,10 @@
+FROM node:22-bookworm-slim AS tv-builder
+WORKDIR /build
+COPY tv/package.json tv/package-lock.json ./tv/
+RUN npm --prefix tv ci
+COPY tv ./tv
+RUN npm --prefix tv run build
+
 FROM python:3.11-slim-bookworm
 
 ARG APP_UID=1000
@@ -25,6 +32,7 @@ RUN pip install --upgrade pip \
     && pip install -r requirements.txt
 
 COPY --chown=app:app . .
+COPY --from=tv-builder --chown=app:app /build/static/tv ./static/tv
 RUN mkdir -p /data/artifacts \
     && chown -R app:app /data /app
 

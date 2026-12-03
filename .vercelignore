@@ -11,3 +11,7 @@ scraping
 scripts
 extensions
 tests
+**/node_modules
+webos
+static/tv
+public

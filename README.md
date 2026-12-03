@@ -298,11 +298,124 @@ por padrão e são sempre bloqueadas quando `VERCEL` está definido, mesmo que
 `OKRU_ENABLE_LOCAL_TOOLS=1`. Não aparecem no fluxo público e os arquivos de
 extensão, scripts e perfis locais são excluídos do deploy por `.vercelignore`.
 
+## MisériaFlix TV — React e webOS
+
+A interface independente em `/tv` usa React e TypeScript, compartilha o backend
+Flask e pesquisa somente vídeos da API pública. Não exige PostgreSQL, login
+administrativo nem OAuth. Não oferece fonte Banco ou filtro HD. A página `/`
+continua sendo a interface de computador e celular.
+
+O build usa Chromium 79 como alvo de JavaScript e CSS, correspondente ao webOS
+6 da geração 2021. Isso prepara a compatibilidade com a LG C1; a versão instalada
+na televisão e a reprodução real ainda precisam ser verificadas no aparelho.
+
+### Testar no notebook
+
+Com as dependências Python instaladas, use Node.js 22.12+ ou 24 para compilar:
+
+```powershell
+npm --prefix tv ci
+npm --prefix tv run build
+python -m waitress --listen=127.0.0.1:5000 app:app
+```
+
+Abra [MisériaFlix TV local](http://127.0.0.1:5000/tv). Se o Flask já estiver
+rodando nessa porta, basta compilar e recarregar a página.
+
+- Digite no campo de busca e pressione Enter; use as setas e Enter nos cards.
+- O primeiro atalho, “Explorar filmes por ano”, permite escolher década, ano e
+  idioma pelo controle. Escolher dublado ou legendado já pesquisa, preenchendo
+  o campo com algo como “1995 dublado”. Esc/Voltar retorna uma etapa e Fechar
+  cancela sem alterar a pesquisa anterior. Anos posteriores ao atual não aparecem.
+- As sugestões contextuais abaixo do campo oferecem ideias como “Dublagem
+  clássica” e adaptam um ano ou título para buscas dubladas, legendadas ou por
+  episódio. Selecione uma com OK/Enter para preencher o campo e pesquisar.
+  Elas desaparecem ao pesquisar e reaparecem ao voltar ao campo. São geradas
+  localmente, sem consultar o OK.ru a cada tecla ou alterar o filtro de duração.
+- O card abre os detalhes: pôster, sinopse, nota e gêneros encontrados no TMDB,
+  com o mesmo fallback IMDb da página original. A correspondência usa o título
+  do vídeo e pode não existir ou encontrar outro filme. A consulta não usa banco;
+  os últimos 30 resultados ficam apenas na memória da página. “Assistir” funciona
+  mesmo enquanto os detalhes carregam ou quando não são encontrados.
+- Os botões de duração refazem a busca no provedor. “Carregar mais resultados”
+  acrescenta a próxima página e remove vídeos duplicados.
+- No fim da lista, “Voltar ao início” fica ao lado de “Carregar mais resultados”.
+  Use as setas para selecionar o botão e OK/Enter para retornar ao campo de
+  pesquisa sem perder os resultados. Em telas estreitas os botões ficam empilhados.
+- Voltar no player retorna aos detalhes; Voltar novamente retorna à pesquisa,
+  preservando o card selecionado. Esc também retorna quando o foco está na
+  interface do aplicativo.
+- No player incorporado do OK.ru, use o mouse ou o ponteiro do Magic Remote.
+  Como ele é de outro domínio, suas teclas podem ficar dentro do próprio player;
+  o botão Voltar acima dele permanece disponível.
+- F11 amplia a janela no notebook. “Tela cheia” solicita o fullscreen do navegador.
+
+O player oficial abre por padrão. “Testar player direto” tenta obter formatos
+públicos com `yt-dlp` e oferece pausa, avanço, posição e qualidade. Não utiliza
+cookies da conta nem transmite o vídeo pelo servidor. URLs temporárias podem
+ser recusadas pelo CDN ou depender da rede de origem. O Chrome do notebook pode
+não reproduzir HLS nativamente; nesse caso use o player oficial. A extração e a
+reprodução direta são alternativas experimentais, não uma garantia de execução
+na C1. Durante a preparação local a busca e a navegação funcionaram, mas não foi
+possível confirmar reprodução contínua dos exemplos testados.
+
+Para desenvolver a interface, `npm --prefix tv run dev` abre o Vite na porta
+5173 com proxy para o Flask na 5000. Para testar na TV, use o build de produção,
+não o servidor de desenvolvimento do Vite.
+
+### Gerar o pacote webOS
+
+```powershell
+npm --prefix webos ci
+npm --prefix webos run package
+```
+
+O resultado é `webos/dist/production/com.miseriaflix.tv_0.1.1_all.ipk`, com destino
+`https://miseriaflix.vercel.app/tv`. **O pacote só abrirá a nova interface depois
+que esta versão do projeto for publicada.** O SDK da LG é usado apenas no
+empacotamento e não é enviado à televisão nem à função Flask.
+
+Para experimentar antes da publicação, conecte notebook e TV à mesma rede,
+inicie o Flask escutando a rede e gere outro pacote com o IP real do notebook:
+
+```powershell
+python -m waitress --listen=0.0.0.0:5000 app:app
+npm --prefix webos run package -- --url=http://192.168.1.100:5000/tv
+```
+
+Substitua o IP do exemplo. O arquivo fica em `webos/dist/local/`. `localhost`
+e `127.0.0.1` apontariam para a própria TV e são rejeitados pelo gerador.
+O notebook deve permanecer ligado e acessível pela rede; nenhum ajuste de
+firewall é feito automaticamente.
+
+O IPK é um aplicativo web hospedado: contém identificação, ícones e inicialização
+para a URL configurada. Atualizações da interface hospedada aparecem ao reabrir
+o app. Mudanças no nome, nos ícones ou nessa URL exigem gerar e instalar outro
+IPK. A instalação depende do método já disponível no seu webOS/homebrew; o
+gerador não instala nada no aparelho.
+
+Na C1, ainda é necessário testar o teclado virtual, setas, OK, Voltar, ponteiro,
+áudio, fullscreen, qualidade, avanço, suspensão e reabertura. O player oficial
+depende das permissões de incorporação e da disponibilidade de cada vídeo.
+A interface também pode ser aberta pelo navegador da TV para uma primeira
+verificação antes da instalação do IPK.
+
+### Build e hospedagem da interface TV
+
+O Docker compila `tv/` em um estágio Node e copia os arquivos para `static/tv/`.
+A configuração Vercel usa a integração Flask e executa `build:vercel`, que compila
+o React e prepara `public/static/` para o CDN. Os arquivos gerados e os pacotes
+IPK ficam fora do Git; apenas fontes e arquivos de lock são versionados.
+O build local não publica nem instala o aplicativo automaticamente.
+
 ## Testes
 
 ```bash
 python -m unittest discover -s tests -v
 node --test tests/*.test.cjs
+npm --prefix tv ci
+npm --prefix tv test
+npm --prefix tv run build:vercel
 python -m compileall -q app.py services scraping scripts tests
 ```
 
@@ -316,6 +429,8 @@ python -m compileall -q app.py services scraping scripts tests
 - `services/video_repository.py`: consultas ao catálogo PostgreSQL.
 - `scraping/`: coletores Selenium e HTTP.
 - `templates/` e `static/`: interface web.
+- `tv/`: interface React para TV e navegação por controle remoto.
+- `webos/`: inicializador hospedado e gerador do pacote IPK.
 - `tests/`: testes automatizados.
 - `Dockerfile`, `compose.yml` e `compose.casaos.yml`: implantação persistente no CasaOS.
 - `gunicorn.conf.py`: workers, threads, porta e timeout da aplicação em produção.
