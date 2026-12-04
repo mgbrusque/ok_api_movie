@@ -305,9 +305,9 @@ Flask e pesquisa somente vídeos da API pública. Não exige PostgreSQL, login
 administrativo nem OAuth. Não oferece fonte Banco ou filtro HD. A página `/`
 continua sendo a interface de computador e celular.
 
-O build usa Chromium 79 como alvo de JavaScript e CSS, correspondente ao webOS
-6 da geração 2021. Isso prepara a compatibilidade com a LG C1; a versão instalada
-na televisão e a reprodução real ainda precisam ser verificadas no aparelho.
+O build usa Chromium 68 como alvo de JavaScript e CSS, para abranger o webOS 5
+da LG CX e o webOS 6 da LG C1. A TV identificada nos testes é uma OLED55CXPSA,
+com webOS 5.6.2 e Chromium 68. A reprodução de cada formato depende do aparelho.
 
 ### Testar no notebook
 
@@ -347,7 +347,9 @@ rodando nessa porta, basta compilar e recarregar a página.
   interface do aplicativo.
 - No player incorporado do OK.ru, use o mouse ou o ponteiro do Magic Remote.
   Como ele é de outro domínio, suas teclas podem ficar dentro do próprio player;
-  o botão Voltar acima dele permanece disponível.
+  o botão Voltar acima dele permanece disponível. Em tela cheia, a barra do
+  aplicativo fica no alto para não cobrir qualidade, volume e os demais controles
+  inferiores do OK.ru. As áreas transparentes não interceptam o ponteiro.
 - A seleção de qualidade do player direto usa OK/Enter para abrir e confirmar,
   setas para escolher e Esc/Voltar para cancelar. Depois de confirmar, as setas
   voltam a navegar entre os controles.
@@ -358,12 +360,15 @@ rodando nessa porta, basta compilar e recarregar a página.
 
 O player oficial abre por padrão. “Testar player direto” tenta obter formatos
 públicos com `yt-dlp` e oferece pausa, avanço, posição e qualidade. Não utiliza
-cookies da conta nem transmite o vídeo pelo servidor. URLs temporárias podem
+cookies da conta nem transmite o vídeo pelo servidor. A extração usa a página
+de incorporação e o User-Agent do navegador solicitante, porque o CDN pode
+recusar links assinados para outra família de navegador. As qualidades MP4
+sem dimensões informadas mantêm seus nomes, como HD e Full HD. “Tentar novamente”
+obtém links novos preservando a posição. URLs temporárias podem
 ser recusadas pelo CDN ou depender da rede de origem. O Chrome do notebook pode
 não reproduzir HLS nativamente; nesse caso use o player oficial. A extração e a
-reprodução direta são alternativas experimentais, não uma garantia de execução
-na C1. Durante a preparação local a busca e a navegação funcionaram, mas não foi
-possível confirmar reprodução contínua dos exemplos testados.
+reprodução direta são alternativas experimentais; a reprodução contínua e os
+controles devem ser conferidos na televisão, além dos testes de rede e do notebook.
 
 Para desenvolver a interface, `npm --prefix tv run dev` abre o Vite na porta
 5173 com proxy para o Flask na 5000. Para testar na TV, use o build de produção,

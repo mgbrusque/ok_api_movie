@@ -25,6 +25,6 @@ export default function QualityPicker({ sources, value, open, onOpenChange, onCh
     }
   }}>
     <button ref={trigger} data-tv-focus className="quality-button" aria-label={`Qualidade: ${sources[value]?.label || 'Automática'}`} aria-haspopup="listbox" aria-expanded={open} aria-controls={open ? 'quality-options' : undefined} onClick={() => onOpenChange(!open)}>Qualidade <strong>{sources[value]?.label || 'Automática'}</strong><span aria-hidden="true">⌄</span></button>
-    {open && <div id="quality-options" className="quality-options" role="listbox" aria-label="Qualidade do vídeo">{sources.map((source, index) => <button key={`${source.height}-${source.nativeHls}`} data-tv-focus data-quality-index={index} role="option" aria-selected={index === value} onClick={() => { onChange(index); close(); }}>{source.label}<span aria-hidden="true">{index === value ? '✓' : ''}</span></button>)}</div>}
+    {open && <div id="quality-options" className="quality-options" role="listbox" aria-label="Qualidade do vídeo">{sources.map((source, index) => <button key={source.url} data-tv-focus data-quality-index={index} role="option" aria-selected={index === value} onClick={() => { onChange(index); close(); }}>{source.label}<span aria-hidden="true">{index === value ? '✓' : ''}</span></button>)}</div>}
   </div>;
 }

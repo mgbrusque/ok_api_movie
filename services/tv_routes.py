@@ -47,7 +47,7 @@ def tv_search():
 def tv_playback(video_id):
     if not re.fullmatch(r"[0-9]{1,20}", video_id):
         return jsonify(error="O identificador do vídeo é inválido."), 400
-    return jsonify(resolve_playback(video_id))
+    return jsonify(resolve_playback(video_id, user_agent=request.headers.get("User-Agent", "")))
 
 
 @tv.post("/api/tv/details")

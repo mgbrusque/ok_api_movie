@@ -66,6 +66,13 @@ class TVRoutesTest(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn("no-store", response.headers["Cache-Control"])
 
+    def test_playback_uses_the_browser_identity_without_account_cookies(self):
+        agent = "Mozilla/5.0 (Web0S; Linux/SmartTV) Chrome/68.0.3440.106"
+        with patch("services.tv_routes.resolve_playback", return_value={"sources": []}) as resolver:
+            response = self.client.get("/api/tv/playback/123", headers={"User-Agent": agent})
+        self.assertEqual(response.status_code, 200)
+        resolver.assert_called_once_with("123", user_agent=agent)
+
     def test_details_reuse_tmdb_without_database_or_second_provider(self):
         info = {"titulo": "Filme", "sinopse": "História", "imagem": "//image.tmdb.org/poster.jpg",
                 "nota": "8.1", "generos": "Animação", "id_imdb": "tt123"}
@@ -104,15 +111,47 @@ class TVRoutesTest(unittest.TestCase):
 
 
 class TVPlaybackTest(unittest.TestCase):
-    def resolve(self, formats):
+    def resolve(self, formats, user_agent=""):
         context = MagicMock()
         context.__enter__.return_value.extract_info.return_value = {"formats": formats}
         with patch("services.tv_media.yt_dlp.YoutubeDL", return_value=context) as factory:
-            result = resolve_playback("123")
+            result = resolve_playback("123", user_agent=user_agent)
         options = factory.call_args.args[0]
+        self.options = options
+        context.__enter__.return_value.extract_info.assert_called_once_with(
+            "https://ok.ru/videoembed/123", download=False)
         self.assertNotIn("cookiefile", options)
         self.assertNotIn("cookiesfrombrowser", options)
         return result
+
+    def test_smart_tv_user_agent_is_preserved_for_signed_media(self):
+        agent = "Mozilla/5.0 (Web0S; Linux/SmartTV) Chrome/68.0.3440.106"
+        self.resolve([], user_agent=agent)
+        self.assertEqual(self.options["http_headers"], {"User-Agent": agent})
+        self.resolve([], user_agent="invalid\r\nCookie: private")
+        self.assertNotIn("http_headers", self.options)
+
+    def test_named_mp4_qualities_without_dimensions_are_not_lost(self):
+        result = self.resolve([
+            {"url": f"https://ok6-30.vkuser.net/{name}.mp4", "ext": "mp4", "format_id": name}
+            for name in ("mobile", "hd", "full")
+        ] + [{"url": "https://video.okcdn.ru/full.m3u8", "ext": "mp4",
+              "protocol": "m3u8_native", "height": 1040}])
+        sources = result["sources"]
+        self.assertEqual(len(sources), 4)
+        self.assertEqual([source["label"] for source in sources[:3]],
+                         ["Full HD · MP4", "HD · MP4", "Móvel · MP4"])
+        self.assertEqual([source["height"] for source in sources[:3]], [0, 0, 0])
+        self.assertTrue(sources[-1]["nativeHls"])
+
+    def test_new_cdn_domain_does_not_allow_lookalike_hosts(self):
+        result = self.resolve([
+            {"url": url, "ext": "mp4", "format_id": str(i)}
+            for i, url in enumerate(("https://ok6-30.vkuser.net/video.mp4",
+                                     "https://vkuser.net.evil.example/video.mp4",
+                                     "https://evilvkuser.net/video.mp4"))
+        ])
+        self.assertEqual(len(result["sources"]), 1)
 
     def test_only_complete_https_provider_formats_are_returned(self):
         def video(url, **kwargs):
