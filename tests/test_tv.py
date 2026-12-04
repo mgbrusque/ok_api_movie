@@ -1,4 +1,7 @@
+import os
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch, MagicMock
 
 from app import app
@@ -8,6 +11,28 @@ from services.tv_media import resolve_playback
 class TVRoutesTest(unittest.TestCase):
     def setUp(self):
         self.client = app.test_client()
+
+    def test_tv_index_refreshes_after_same_size_build_with_fixed_mtime(self):
+        with tempfile.TemporaryDirectory() as static_folder:
+            folder = Path(static_folder) / "tv"
+            folder.mkdir()
+            index = folder / "index.html"
+            index.write_text("<html>old-build</html>", encoding="utf-8")
+            os.utime(index, (1540000000, 1540000000))
+            with patch.object(app, "_static_folder", static_folder):
+                with self.client.get("/tv") as first:
+                    headers = {
+                        "If-None-Match": first.headers.get("ETag", '"old-build"'),
+                        "If-Modified-Since": first.headers["Last-Modified"],
+                    }
+                index.write_text("<html>new-build</html>", encoding="utf-8")
+                os.utime(index, (1540000000, 1540000000))
+                for path in ("/tv", "/tv/"):
+                    with self.client.get(path, headers=headers) as response:
+                        self.assertEqual(response.status_code, 200)
+                        self.assertIn(b"new-build", response.data)
+                        self.assertEqual(response.headers["Cache-Control"], "no-store")
+                        self.assertNotIn("ETag", response.headers)
 
     def test_tv_search_always_uses_public_api(self):
         result = {"videos": [], "totalCount": 0, "nextOffset": 20, "hasMore": False}

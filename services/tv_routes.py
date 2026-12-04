@@ -20,7 +20,7 @@ def tv_index():
     folder = Path(current_app.static_folder) / "tv"
     if not (folder / "index.html").is_file():
         return "A versão para TV está indisponível neste momento.", 503
-    response = send_from_directory(folder, "index.html")
+    response = send_from_directory(folder, "index.html", conditional=False, etag=False)
     response.headers["Cache-Control"] = "no-store"
     return response
 

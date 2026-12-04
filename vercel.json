@@ -1,9 +1,5 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "flask",
-  "buildCommand": "npm --prefix tv ci && npm --prefix tv run build:vercel",
-  "rewrites": [
-    { "source": "/tv", "destination": "/static/tv/index.html" },
-    { "source": "/tv/", "destination": "/static/tv/index.html" }
-  ]
+  "buildCommand": "npm --prefix tv ci && npm --prefix tv run build:vercel"
 }
