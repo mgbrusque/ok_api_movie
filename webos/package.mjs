@@ -29,7 +29,7 @@ await sharp(svg).resize(130, 130).png().toFile(path.join(stage, 'largeIcon.png')
 const require = createRequire(import.meta.url);
 const cliPath = require.resolve('@webos-tools/cli/package.json');
 const cli = JSON.parse(await readFile(cliPath, 'utf8'));
-const result = spawnSync(process.execPath, [path.resolve(path.dirname(cliPath), cli.bin['ares-package']), stage, '-o', output, '--no-minify'], { stdio: 'inherit' });
+const result = spawnSync(process.execPath, [path.resolve(path.dirname(cliPath), cli.bin['ares-package']), stage, path.join(root, 'service'), '-o', output, '--no-minify'], { stdio: 'inherit' });
 if (result.error) throw result.error;
 if (result.status !== 0) process.exit(result.status || 1);
 await writeFile(path.join(output, 'target.txt'), `MisériaFlix TV\nDestino: ${target.href}\nO endereço precisa estar publicado antes de usar o pacote na TV.\n`);

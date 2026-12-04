@@ -358,9 +358,14 @@ rodando nessa porta, basta compilar e recarregar a página.
   tela cheia; o botão “Sair da tela cheia” também permanece acessível pelo ponteiro.
   Quando o navegador não oferece fullscreen nativo, o vídeo ocupa a área do app.
 
-O player oficial abre por padrão. “Testar player direto” tenta obter formatos
-públicos com `yt-dlp` e oferece pausa, avanço, posição e qualidade. Não utiliza
-cookies da conta nem transmite o vídeo pelo servidor. A extração usa a página
+O player oficial abre por padrão. “Testar player direto” oferece pausa, avanço,
+posição e qualidade. No IPK 0.1.2+, um serviço JS do próprio aplicativo obtém os
+formatos públicos diretamente na LG, usando a rede e a identificação do navegador
+da televisão. Isso evita links preparados na rede da Vercel que o CDN recusa no
+aparelho. O serviço só aceita IDs numéricos e consulta metadados HTTPS do OK.ru;
+não recebe URLs arbitrárias, não usa conta/cookies e não retransmite o vídeo.
+A interface e as pesquisas continuam hospedadas na Vercel. No notebook, a
+obtenção de formatos usa o backend com `yt-dlp`. A extração usa a página
 de incorporação e o User-Agent do navegador solicitante, porque o CDN pode
 recusar links assinados para outra família de navegador. As qualidades MP4
 sem dimensões informadas mantêm seus nomes, como HD e Full HD. “Tentar novamente”
@@ -381,7 +386,7 @@ npm --prefix webos ci
 npm --prefix webos run package
 ```
 
-O resultado é `webos/dist/production/com.miseriaflix.tv_0.1.1_all.ipk`, com destino
+O resultado é `webos/dist/production/com.miseriaflix.tv_0.1.2_all.ipk`, com destino
 `https://miseriaflix.vercel.app/tv`. **O pacote só abrirá a nova interface depois
 que esta versão do projeto for publicada.** O SDK da LG é usado apenas no
 empacotamento e não é enviado à televisão nem à função Flask.
@@ -399,10 +404,11 @@ e `127.0.0.1` apontariam para a própria TV e são rejeitados pelo gerador.
 O notebook deve permanecer ligado e acessível pela rede; nenhum ajuste de
 firewall é feito automaticamente.
 
-O IPK é um aplicativo web hospedado: contém identificação, ícones e inicialização
-para a URL configurada. Atualizações da interface hospedada aparecem ao reabrir
-o app. Mudanças no nome, nos ícones ou nessa URL exigem gerar e instalar outro
-IPK. A instalação depende do método já disponível no seu webOS/homebrew; o
+O IPK é um aplicativo web hospedado: contém identificação, ícones, inicialização
+para a URL configurada e o serviço local de resolução de vídeos. Atualizações
+da interface hospedada aparecem ao reabrir o app. Mudanças no nome, nos ícones,
+nessa URL ou no serviço local exigem gerar e instalar outro IPK.
+A instalação depende do método já disponível no seu webOS/homebrew; o
 gerador não instala nada no aparelho.
 
 Na C1, ainda é necessário testar o teclado virtual, setas, OK, Voltar, ponteiro,

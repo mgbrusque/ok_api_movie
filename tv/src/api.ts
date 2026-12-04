@@ -1,4 +1,5 @@
 import type { Duration, MovieDetails, Playback, SearchPage } from './types';
+import { nativePlayback } from './webos';
 
 const detailCache = new Map<string, MovieDetails>();
 
@@ -17,7 +18,7 @@ export function search(query: string, offset: number, duration: Duration, signal
   });
 }
 export function playback(id: string, signal: AbortSignal) {
-  return json<Playback>(`/api/tv/playback/${encodeURIComponent(id)}`, { signal });
+  return nativePlayback(id, signal) || json<Playback>(`/api/tv/playback/${encodeURIComponent(id)}`, { signal });
 }
 
 export async function details(title: string, signal: AbortSignal) {

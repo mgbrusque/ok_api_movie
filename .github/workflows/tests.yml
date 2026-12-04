@@ -26,6 +26,8 @@ jobs:
           node-version: "22"
       - name: Search controller tests
         run: node --test tests/*.test.cjs
+      - name: webOS public resolver tests
+        run: node --test webos/tests/resolver.test.cjs
       - name: Install TV dependencies
         run: npm --prefix tv ci
       - name: TV navigation tests

@@ -1,0 +1,5 @@
+{
+  "id": "com.miseriaflix.tv.service",
+  "description": "Public OK.ru video resolution on this television",
+  "services": [{ "name": "com.miseriaflix.tv.service", "description": "Resolve public video links" }]
+}
