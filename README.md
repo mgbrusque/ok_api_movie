@@ -354,11 +354,12 @@ rodando nessa porta, basta compilar e recarregar a página.
   setas para escolher e Esc/Voltar para cancelar. Depois de confirmar, as setas
   voltam a navegar entre os controles.
 - “Tela cheia” expande o vídeo e sobrepõe os controles, que somem após inatividade.
-  Setas ou o ponteiro nas bordas revelam os controles. Esc/Voltar primeiro sai da
-  tela cheia; o botão “Sair da tela cheia” também permanece acessível pelo ponteiro.
+  Setas ou o ponteiro nas bordas revelam os controles. Em tela cheia, Esc/Voltar
+  oculta os controles e o menu de qualidade. Se já estiverem ocultos, retorna aos
+  detalhes do filme. O botão “Sair da tela cheia” mantém sua ação específica.
   Quando o navegador não oferece fullscreen nativo, o vídeo ocupa a área do app.
 
-O player oficial abre por padrão. “Testar player direto” oferece pausa, avanço,
+O player direto abre por padrão e oferece pausa, avanço,
 posição e qualidade. No IPK 0.1.2+, um serviço JS do próprio aplicativo obtém os
 formatos públicos diretamente na LG, usando a rede e a identificação do navegador
 da televisão. Isso evita links preparados na rede da Vercel que o CDN recusa no
@@ -369,11 +370,23 @@ obtenção de formatos usa o backend com `yt-dlp`. A extração usa a página
 de incorporação e o User-Agent do navegador solicitante, porque o CDN pode
 recusar links assinados para outra família de navegador. As qualidades MP4
 sem dimensões informadas mantêm seus nomes, como HD e Full HD. “Tentar novamente”
-obtém links novos preservando a posição. URLs temporárias podem
+obtém links novos preservando a posição. Se um MP4 falhar, o player tenta HLS
+automaticamente quando o navegador o suporta, preservando a posição. Se essa
+alternativa também falhar, exibe o erro e mantém a escolha manual; não repete
+essa recuperação em um ciclo. O player do OK.ru permanece como alternativa.
+URLs temporárias podem
 ser recusadas pelo CDN ou depender da rede de origem. O Chrome do notebook pode
 não reproduzir HLS nativamente; nesse caso use o player oficial. A extração e a
 reprodução direta são alternativas experimentais; a reprodução contínua e os
 controles devem ser conferidos na televisão, além dos testes de rede e do notebook.
+
+A tentativa em HLS foi motivada também pelos relatos e comentários do
+[yt-dlp #6221](https://github.com/yt-dlp/yt-dlp/issues/6221): formatos MP4/DASH
+podem ter compatibilidade diferente entre players, e HLS funcionou em exemplos
+relatados. Esse relato de 2023 não garante compatibilidade com todos os vídeos.
+A [documentação pública do widget do OK.ru](https://new.apiok.ru/en/ext/video)
+não descreve uma API externa de seleção de qualidade; o seletor externo do
+aplicativo controla o player direto.
 
 Para desenvolver a interface, `npm --prefix tv run dev` abre o Vite na porta
 5173 com proxy para o Flask na 5000. Para testar na TV, use o build de produção,
